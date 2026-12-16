@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check-in: teen and parent prototype</title>
+<meta name="claude:search" content="A clickable prototype of a phone app where teens post small daily updates, linked parents see them with suggested questions and reply, teens rate replies with a thumb, and a weekly-goal meter rewards consistency. Switch between teen and parent views. Similar to a family check-in or habit tracker app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#EDF3F0;--card:#fff;--ink:#16221F;--mute:#5E706B;--line:#D5E0DB;--teen:#0E7C6B;--par:#5546D6;--pop:#FFD23F;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1614;--card:#18211F;--ink:#EAF1EE;--mute:#9BADA7;--line:#2B3835;--teen:#3FCDB4;--par:#9A8CFF;--on:#0F1614}}
+:root[data-theme="dark"]{--bg:#0F1614;--card:#18211F;--ink:#EAF1EE;--mute:#9BADA7;--line:#2B3835;--teen:#3FCDB4;--par:#9A8CFF;--on:#0F1614}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.45}
+main{max-width:460px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:28px;font-weight:800;margin:4px 0 2px;letter-spacing:-.5px}
+h2{font-size:18px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 8px}.mute{color:var(--mute);font-size:14px}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin:12px 0 16px}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:10px;border-radius:999px;cursor:pointer}
+.tabs button.on{background:var(--accent,var(--teen));color:var(--on)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.meter{display:flex;gap:8px;margin:10px 0}
+.meter span{flex:1;text-align:center;font-size:12px;color:var(--mute)}
+.meter i{display:block;height:34px;border-radius:10px;background:var(--line);margin-bottom:4px}
+.meter i.d{background:var(--teen)}.meter i.t{outline:2px dashed var(--teen);outline-offset:2px}
+.badge{display:inline-block;background:var(--pop);color:#16221F;font-weight:800;padding:4px 12px;border-radius:999px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{border:1.5px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px;padding:7px 12px;border-radius:999px;cursor:pointer}
+.chip.on{border-color:var(--accent,var(--teen));background:var(--accent,var(--teen));color:var(--on)}
+.mood{font-size:26px;padding:4px 10px}
+textarea{width:100%;min-height:80px;font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:10px;resize:vertical}
+.btn{border:0;background:var(--accent,var(--teen));color:var(--on);font:inherit;font-weight:600;padding:12px 18px;border-radius:12px;cursor:pointer;width:100%}
+.btn.s{width:auto;padding:8px 14px;font-size:14px}.btn.g{background:none;color:var(--mute);border:1.5px solid var(--line)}
+.reply{border-left:4px solid var(--par);padding:6px 0 6px 12px;margin-top:10px}
+.note{background:var(--pop);color:#16221F;border-radius:12px;padding:12px;margin-top:10px;font-size:14px}
+.empty{text-align:center;color:var(--mute);padding:28px 8px}
+.tip{font-size:14px;color:var(--mute);margin:6px 0}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Check-in</h1>
+<p class="mute">Prototype: switch between the two views to try both sides. Nothing is saved when you reload.</p>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</main>
+<script>
+var MOODS=[["😄","great"],["🙂","good"],["😐","okay"],["😕","low"],["😣","rough"]];
+var ACTS=["School","Sports","Friends","Music","Gaming","Family","Work","Other"];
+var Q={great:["What made today so good?","Want to tell me more about it?"],good:["What was the best part?","What are you looking forward to next?"],okay:["What would have made it a little better?","Is anything on your mind?"],low:["That sounds heavy. Want to talk, or just have company?","What would help most right now?"],rough:["I’m glad you told me. What happened?","Do you want advice, or just someone to listen?"]};
+var TIP={great:"Celebrate first, then ask one curious question.",good:"Ask about details. Teens open up when you’re curious, not checking.",okay:"Keep it light. One open question, then pause and let them answer.",low:"Listen before fixing. Thank them for sharing.",rough:"Stay calm and listen. Don’t problem-solve right away. Thank them for telling you."};
+var ACTQ={School:"What was the hardest part of it?",Sports:"How did your body and head feel out there?",Friends:"How did that leave you feeling about them?",Music:"What do you like about it right now?",Gaming:"Who were you playing with?",Family:"What would you like more or less of at home?",Work:"What are you learning from it?"};
+var RISK=/(hurt myself|kill myself|suicid|self.?harm|want to die|abus)/i;
+var DAYS=["M","T","W","T","F","S","S"];
+var S={role:"teen",mood:null,act:null,photo:false,video:false,text:"",edit:null,editText:"",draft:{},nextId:3,flag:false,
+ days:[1,1,0,0,0,0,0],pts:20,
+ items:[{id:1,text:"Finished my chemistry lab. My partner didn’t do much, so it was annoying.",mood:"okay",act:"School",photo:false,video:false,when:"Yesterday",replies:[{by:"Mom",text:"That sounds frustrating. What would you do differently next time?",rating:null}]}]};
+var TODAY=2;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function moodEmoji(m){return MOODS.filter(function(x){return x[1]===m})[0][0]}
+function ratingText(r){return r==="up"?"Your teen found this helpful":r==="down"?"Your teen would like a different approach":"Not rated yet"}
+function meter(){
+ var n=S.days.reduce(function(a,b){return a+b},0);
+ var h='<div class="card"><h2>This week</h2><div class="meter">'+DAYS.map(function(d,i){return '<span><i class="'+(S.days[i]?"d ":"")+(i===TODAY?"t":"")+'"></i>'+d+'</span>'}).join("")+'</div>';
+ h+='<p>'+n+' of 4 days toward your weekly goal · '+S.pts+' points</p>';
+ if(n>=4)h+='<span class="badge">Weekly goal reached</span>';
+ return h+'<p class="tip">Posting more than once a day is fine, but it won’t add points. A short video adds bonus points.</p></div>';
+}
+function teen(){
+ var h=meter();
+ h+='<div class="card"><h2>How’s it going?</h2><div class="row">'+MOODS.map(function(m){return '<button class="chip mood'+(S.mood===m[1]?" on":"")+'" data-a="mood" data-v="'+m[1]+'" aria-label="'+m[1]+'">'+m[0]+'</button>'}).join("")+'</div>';
+ h+='<div class="row">'+ACTS.map(function(a){return '<button class="chip'+(S.act===a?" on":"")+'" data-a="act" data-v="'+a+'">'+a+'</button>'}).join("")+'</div>';
+ h+='<textarea id="txt" placeholder="What are you up to? A sentence is plenty.">'+esc(S.text)+'</textarea>';
+ h+='<div class="row"><button class="chip'+(S.photo?" on":"")+'" data-a="photo">'+(S.photo?"Photo added":"Add photo")+'</button><button class="chip'+(S.video?" on":"")+'" data-a="video">'+(S.video?"Video added (+bonus)":"Record 30s video (+bonus)")+'</button></div>';
+ h+='<button class="btn" data-a="post">Share with my parents</button>';
+ if(S.flag)h+='<div class="note"><b>Thanks for telling us.</b> If you’re thinking about hurting yourself or someone is hurting you, you deserve support right now. In the US you can call or text 988 any time, or tell an adult you trust.</div>';
+ h+='</div><h2>Your updates</h2>';
+ if(!S.items.length)h+='<div class="empty">Nothing here yet. Share one small thing from today to get started.</div>';
+ S.items.slice().reverse().forEach(function(it){
+  h+='<div class="card"><p class="mute">'+it.when+' · '+moodEmoji(it.mood)+' '+it.act+(it.photo?" · photo":"")+(it.video?" · video":"")+'</p>';
+  if(S.edit===it.id)h+='<textarea id="edt">'+esc(S.editText)+'</textarea><div class="row"><button class="btn s" data-a="save" data-v="'+it.id+'">Save changes</button><button class="btn s g" data-a="cancel">Cancel</button></div>';
+  else h+='<p>'+esc(it.text)+'</p><div class="row"><button class="btn s g" data-a="edit" data-v="'+it.id+'">Edit</button><button class="btn s g" data-a="del" data-v="'+it.id+'">Delete</button></div>';
+  it.replies.forEach(function(r,i){
+   h+='<div class="reply"><p class="mute">'+esc(r.by)+' replied</p><p>'+esc(r.text)+'</p><div class="row"><button class="chip'+(r.rating==="up"?" on":"")+'" data-a="rate" data-v="'+it.id+':'+i+':up" aria-label="Helpful">👍 Helpful</button><button class="chip'+(r.rating==="down"?" on":"")+'" data-a="rate" data-v="'+it.id+':'+i+':down" aria-label="Not helpful">👎 Not really</button></div></div>';
+  });
+  h+='</div>';
+ });
+ return h;
+}
+function parent(){
+ var h='<h2>Maya’s updates</h2><p class="tip">Suggestions below are written by rules for now. AI-generated suggestions come in the next version.</p>';
+ if(!S.items.length)return h+'<div class="empty">No updates yet. When Maya shares something, it will show up here with questions you can ask.</div>';
+ S.items.slice().reverse().forEach(function(it){
+  var qs=Q[it.mood].slice();if(ACTQ[it.act])qs.push(ACTQ[it.act]);
+  h+='<div class="card"><p class="mute">'+it.when+' · '+moodEmoji(it.mood)+' '+it.act+(it.photo?" · 📷 photo":"")+(it.video?" · 🎬 video":"")+'</p><p>'+esc(it.text)+'</p>';
+  h+='<p class="tip"><b>Tip:</b> '+TIP[it.mood]+'</p><div class="row">'+qs.map(function(q,i){return '<button class="chip" data-a="sug" data-v="'+it.id+':'+i+'">'+esc(q)+'</button>'}).join("")+'</div>';
+  h+='<textarea data-d="'+it.id+'" placeholder="Tap a question above or write your own.">'+esc(S.draft[it.id]||"")+'</textarea><button class="btn s" data-a="send" data-v="'+it.id+'">Send reply</button>';
+  it.replies.forEach(function(r){h+='<div class="reply"><p class="mute">'+esc(r.by)+' · '+ratingText(r.rating)+'</p><p>'+esc(r.text)+'</p></div>'});
+  h+='</div>';
+ });
+ return h;
+}
+function render(){
+ document.documentElement.style.setProperty("--accent",S.role==="teen"?"var(--teen)":"var(--par)");
+ document.getElementById("tabs").innerHTML='<button class="'+(S.role==="teen"?"on":"")+'" data-a="role" data-v="teen">Teen view</button><button class="'+(S.role==="parent"?"on":"")+'" data-a="role" data-v="parent">Parent view</button>';
+ document.getElementById("view").innerHTML=S.role==="teen"?teen():parent();
+}
+function find(id){return S.items.filter(function(i){return i.id==id})[0]}
+document.addEventListener("input",function(e){
+ if(e.target.id==="txt")S.text=e.target.value;
+ if(e.target.id==="edt")S.editText=e.target.value;
+ if(e.target.dataset&&e.target.dataset.d)S.draft[e.target.dataset.d]=e.target.value;
+});
+document.addEventListener("click",function(e){
+ var b=e.target.closest("[data-a]");if(!b)return;
+ var a=b.dataset.a,v=b.dataset.v;
+ if(a==="role")S.role=v;
+ else if(a==="mood")S.mood=v;
+ else if(a==="act")S.act=v;
+ else if(a==="photo")S.photo=!S.photo;
+ else if(a==="video")S.video=!S.video;
+ else if(a==="post"){
+  if(!S.mood||!S.text.trim()){S.flag=false;document.getElementById("view").insertAdjacentHTML("afterbegin",'<div class="note" id="err">Pick a mood and write a few words first.</div>');setTimeout(function(){var x=document.getElementById("err");if(x)x.remove()},2500);return}
+  var first=!S.days[TODAY];
+  S.items.push({id:S.nextId++,text:S.text.trim(),mood:S.mood,act:S.act||"Other",photo:S.photo,video:S.video,when:"Today",replies:[]});
+  S.flag=RISK.test(S.text);
+  if(first){S.days[TODAY]=1;S.pts+=10}
+  if(S.video&&!S.vidDone){S.pts+=10;S.vidDone=true}
+  S.text="";S.mood=null;S.act=null;S.photo=false;S.video=false;
+ }
+ else if(a==="edit"){S.edit=+v;S.editText=find(v).text}
+ else if(a==="cancel")S.edit=null;
+ else if(a==="save"){find(v).text=S.editText.trim()||find(v).text;S.edit=null}
+ else if(a==="del"){S.items=S.items.filter(function(i){return i.id!=v})}
+ else if(a==="rate"){var p=v.split(":");find(p[0]).replies[p[1]].rating=p[2]}
+ else if(a==="sug"){var p=v.split(":"),it=find(p[0]),qs=Q[it.mood].slice();if(ACTQ[it.act])qs.push(ACTQ[it.act]);S.draft[p[0]]=qs[p[1]]}
+ else if(a==="send"){var t=(S.draft[v]||"").trim();if(!t)return;find(v).replies.push({by:"Mom",text:t,rating:null});S.draft[v]=""}
+ render();
+});
+render();
+</script>
+</body>
+</html>
